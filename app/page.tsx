@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowIcon, GithubIcon, HeartIcon, PrinterIcon, StarIcon } from "@/components/Icons";
 import { Printer } from "@/components/Printer/Printer";
 import { getReceiptData, normalizeYear, parseGitHubUsername, slowDownReceiptData } from "@/lib/github";
+import { resolveReceiptYear, SAMPLE_YEAR } from "@/lib/receiptData";
 import { getPrintCount } from "@/lib/prints";
 import { checkLimit, hashIp, limitFromEnv } from "@/lib/rateLimit";
 import { siteConfig } from "@/lib/config";
@@ -35,7 +36,12 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const params = await searchParams;
   const rawUser = first(params.user)?.trim() || "";
   const user = parseGitHubUsername(rawUser);
-  const year = normalizeYear(Number(first(params.year)) || undefined);
+  const now = new Date();
+  const requestedYear = Number(first(params.year)) || undefined;
+  const year = resolveReceiptYear(requestedYear, rawUser, now);
+  // The unqualified homepage previews the fixed sample, but starting a real receipt
+  // from its form still defaults to the current year.
+  const profileYear = normalizeYear(requestedYear, now);
   // Abuse gate runs before any GitHub fetch; trips render a slow-down notice,
   // never a fabricated receipt. Memory-only here keeps page latency flat; the
   // shared fetch cache absorbs cross-instance floods and the outbound guard
@@ -57,7 +63,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const permalink = receiptPermalink(siteConfig.siteUrl, selectedUser, data.snapshot.year);
   const qrTarget = receiptQrTarget(siteConfig.siteUrl, selectedUser, data.snapshot.year);
   const qr = createQrPath(qrTarget.url);
-  const currentYear = new Date().getUTCFullYear();
+  const currentYear = now.getUTCFullYear();
   const invalidInput = !!rawUser && !user;
   const statusMessage = invalidInput
     ? "Enter a GitHub username or a profile link, such as github.com/octocat."
@@ -80,8 +86,8 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             <p className="overline">GITHUB / THERMAL RECEIPTS</p>
             <h1 id="hero-title">A year of work.<br /><span>One small receipt.</span></h1>
             <p className="hero-description">Turn your GitHub contributions into a receipt you can print, download, or share.</p>
-            <ProfileForm rawUser={rawUser} year={year} currentYear={currentYear} statusMessage={statusMessage} invalidInput={invalidInput} />
-            <p className="try-link"><Link href="/" scroll={false}>Try the sample receipt <ArrowIcon size={13} /></Link></p>
+            <ProfileForm rawUser={rawUser} year={profileYear} currentYear={currentYear} statusMessage={statusMessage} invalidInput={invalidInput} />
+            <p className="try-link"><Link href={`/?year=${SAMPLE_YEAR}`} scroll={false}>Try the sample receipt <ArrowIcon size={13} /></Link></p>
             <div className="selected-profile">
               <p className="section-label">ON THE PAPER</p>
               <div className="profile-badge"><span className="profile-mark"><GithubIcon size={19} /></span><div><strong>{!data.snapshot.available && !user ? "No profile loaded" : demo ? "Sample receipt" : `@${data.snapshot.username}`}</strong><span>{year} <span className="profile-separator">/</span> {!data.snapshot.available ? "Unavailable" : demo ? "Preview" : data.snapshot.displayName || "GitHub profile"}</span></div></div>

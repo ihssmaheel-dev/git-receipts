@@ -3,8 +3,8 @@ import "server-only";
 import { createSnapshotCache } from "./githubCache";
 import { createGraphQLSnapshotLoader } from "./githubGraphql";
 import { checkOutboundQuota } from "./rateLimit";
-import { isQuotaStatus, hasQuotaErrorBody, RateLimitedError, contributionPeriod, normalizeYear, parseContributionCalendar, parseGitHubUsername } from "./githubInput";
-import { demoSnapshot, outOfPaperSnapshot, receiptFromSnapshot, unavailableSnapshot } from "./receiptData";
+import { isQuotaStatus, hasQuotaErrorBody, RateLimitedError, contributionPeriod, parseContributionCalendar, parseGitHubUsername } from "./githubInput";
+import { demoSnapshot, outOfPaperSnapshot, receiptFromSnapshot, resolveReceiptYear, unavailableSnapshot } from "./receiptData";
 import type { ContributionSnapshot, ReceiptData } from "./types";
 
 export { normalizeYear, parseContributionCalendar, parseGitHubUsername, RateLimitedError, isQuotaStatus, hasQuotaErrorBody } from "./githubInput";
@@ -113,7 +113,7 @@ async function loadSnapshot(username: string, selectedYear: number): Promise<Con
 
 /** Missing user selects the disclosed demo. A requested user never receives someone else's totals. */
 export async function getReceiptData(year?: number, input?: string): Promise<ReceiptData> {
-  const selectedYear = normalizeYear(year);
+  const selectedYear = resolveReceiptYear(year, input);
   if (!input?.trim()) return receiptFromSnapshot(demoSnapshot(selectedYear));
   const username = parseGitHubUsername(input);
   if (!username) return receiptFromSnapshot({
