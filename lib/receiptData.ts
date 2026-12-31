@@ -22,7 +22,7 @@ export function unavailableSnapshot(username: string, year: number, demo = false
     year,
     source: demo ? "demo" : "fallback",
     sourceMessage: demo
-      ? `The sample receipt is available for ${fallback.year}. Pick that year to try the demo.`
+      ? `The sample receipt is available for ${SAMPLE_YEAR}. Pick that year to try the demo.`
       : "GitHub is unavailable or this profile does not exist. Please try again.",
     available: false,
     rateLimited: false,
@@ -39,8 +39,16 @@ export function unavailableSnapshot(username: string, year: number, demo = false
   };
 }
 
+export const SAMPLE_YEAR = fallback.year;
+
+/** Keep the bundled sample independent of the current year; real profiles keep their usual default. */
+export function resolveReceiptYear(year?: number, input?: string, now = new Date()): number {
+  if (!Number.isFinite(year) && !input?.trim()) return SAMPLE_YEAR;
+  return normalizeYear(year, now);
+}
+
 export function demoSnapshot(year: number): ContributionSnapshot {
-  if (year !== fallback.year) return unavailableSnapshot("demo", year, true);
+  if (year !== SAMPLE_YEAR) return unavailableSnapshot("demo", year, true);
   return { ...fallback, source: "demo", available: true } as ContributionSnapshot;
 }
 
@@ -55,7 +63,7 @@ export function outOfPaperSnapshot(username: string, year: number): Contribution
 
 /** Rendered when our own abuse gate trips: no GitHub fetch is attempted. */
 export function slowDownReceiptData(year?: number, input?: string, retryAfterMs = 60_000): ReceiptData {
-  const selectedYear = normalizeYear(year);
+  const selectedYear = resolveReceiptYear(year, input);
   const username = (input?.trim() && parseGitHubUsername(input)) || "limited";
   const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
   return receiptFromSnapshot({

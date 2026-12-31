@@ -3,7 +3,7 @@ import test from "node:test";
 import demo from "../data/fallback.json";
 import { createSnapshotCache } from "../lib/githubCache";
 import { contributionPeriod, hasQuotaErrorBody, isQuotaStatus, normalizeYear, parseContributionCalendar, parseGitHubUsername, RateLimitedError } from "../lib/githubInput";
-import { outOfPaperSnapshot, slowDownReceiptData } from "../lib/receiptData";
+import { demoSnapshot, outOfPaperSnapshot, resolveReceiptYear, SAMPLE_YEAR, slowDownReceiptData } from "../lib/receiptData";
 import { buildReceiptLines, receiptLineText, receiptNumber } from "../lib/receiptLines";
 import { calculateStats, computeStreaks, normalizeDays } from "../lib/stats";
 import type { ContributionSnapshot } from "../lib/types";
@@ -63,6 +63,28 @@ test("year requests stay within supported years and current periods stop today",
   assert.equal(normalizeYear(Number.NaN, now), 2026);
   assert.deepEqual(contributionPeriod(2026, now), { periodStart: "2026-01-01", periodEnd: "2026-10-08" });
   assert.deepEqual(contributionPeriod(2024, now), { periodStart: "2024-01-01", periodEnd: "2024-12-31" });
+});
+
+test("the anonymous sample survives the UTC year rollover without changing profile defaults", () => {
+  const before = new Date("2026-12-31T23:59:59Z");
+  const after = new Date("2027-01-01T00:00:00Z");
+  assert.equal(SAMPLE_YEAR, demo.year);
+  for (const now of [before, after, new Date("2028-01-01T00:00:00Z")]) {
+    assert.equal(resolveReceiptYear(undefined, undefined, now), SAMPLE_YEAR);
+    assert.equal(resolveReceiptYear(undefined, "  ", now), SAMPLE_YEAR);
+    const sample = demoSnapshot(resolveReceiptYear(undefined, undefined, now));
+    assert.equal(sample.available, true);
+    assert.equal(sample.source, "demo");
+    assert.equal(sample.year, SAMPLE_YEAR);
+    assert.equal(resolveReceiptYear(undefined, "octocat", now), now.getUTCFullYear());
+    assert.equal(resolveReceiptYear(undefined, "not a valid user!", now), now.getUTCFullYear());
+    assert.equal(resolveReceiptYear(SAMPLE_YEAR, "octocat", now), SAMPLE_YEAR);
+    assert.equal(resolveReceiptYear(SAMPLE_YEAR, undefined, now), SAMPLE_YEAR);
+    assert.equal(normalizeYear(undefined, now), now.getUTCFullYear());
+  }
+  assert.equal(demoSnapshot(resolveReceiptYear(2027, undefined, after)).available, false);
+  assert.equal(resolveReceiptYear(1900, "octocat", after), 2008);
+  assert.equal(resolveReceiptYear(3026, "octocat", after), 2027);
 });
 
 test("streaks break at missing days and preserve yesterday's current streak", () => {
